@@ -1,6 +1,21 @@
 mkdir work
-# static 7zz replaces busybox unzip; 7zz exit code 1 = warnings only (archive still fully extracted), tolerate it like unzip did
-7zz x -y -bd -owork/ original.zip || [ "$?" -eq 1 ]
+# 解压：7zz 失败则用 busybox unzip 兜底，两者都不行直接退出
+7zz x -y -bd -owork/ original.zip || busybox unzip -o original.zip -d work/ || exit 1
+
+# 拍平：把子目录里的文件全提到 work/ 根目录
+find work -mindepth 2 -type f -exec mv -f {} work/ \;
+find work -mindepth 1 -type d -empty -delete
+
+# 打印实际内容，方便一眼看出有没有解压成功
+echo "===== work/ 实际内容 ====="
+ls -l work/
+
+# 守卫：没有 vbmeta* 就立刻失败，不再产出空包
+if ! ls work/vbmeta* >/dev/null 2>&1; then
+  echo "!! work/ 里没有 vbmeta*，解压失败或文件名不对"
+  ls -R work
+  exit 1
+fi
 mkdir -p boot/zzz
 mkdir -p vbmeta/keys
 mkdir output
